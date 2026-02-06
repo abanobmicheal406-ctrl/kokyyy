@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Our Journey</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root { --sage: #9caf88; --cream: #f8f5f2; --dark-sage: #5d6d4e; }
+        
+        body { 
+            margin: 0; padding: 0;
+            background: linear-gradient(-45deg, #eef1ed, #d1d9cf, #f8f5f2, #e0e7df);
+            background-size: 400% 400%;
+            animation: gradient 15s ease infinite;
+            color: var(--dark-sage); font-family: 'Segoe UI', sans-serif;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; text-align: center; overflow: hidden;
+        }
+
+        @keyframes gradient { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+        .heart {
+            position: fixed; top: -20px; font-size: 20px;
+            user-select: none; pointer-events: none; z-index: 1000;
+            animation: fall linear forwards;
+        }
+        @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+
+        #ui-wrapper { z-index: 10; transition: 0.8s; }
+        .video-box { 
+            position: relative; width: 280px; height: 280px; border-radius: 50%; 
+            border: 8px solid white; overflow: hidden; margin: 20px auto;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1); background: #fff;
+        }
+        #video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+
+        #message { 
+            display: none; padding: 40px; z-index: 20; 
+            background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(15px); 
+            border-radius: 35px; max-width: 420px; width: 85%;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.1); position: relative;
+            min-height: 300px;
+        }
+
+        #yes-page {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--cream); z-index: 100;
+            justify-content: center; align-items: center; flex-direction: column;
+            padding: 20px;
+        }
+
+        .letter-content { max-width: 500px; margin-bottom: 15px; line-height: 1.6; min-height: 100px; }
+        
+        /* Photo Grid Layout */
+        .photo-container {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 25px;
+            width: 90%;
+            max-width: 800px;
+        }
+
+        .display-photo { 
+            width: 45%; 
+            max-height: 35vh; 
+            border-radius: 20px; 
+            border: 8px solid white; 
+            box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+            opacity: 0; 
+            transition: opacity 1.5s ease;
+            object-fit: cover;
+        }
+
+        #final-photo { transform: scaleX(-1); } /* Mirror effect for the capture */
+
+        .btn { padding: 14px 28px; border-radius: 50px; font-weight: bold; cursor: pointer; border: none; transition: all 0.3s ease; font-size: 0.9rem; min-width: 140px; }
+        .btn-yes { background: var(--sage); color: white; }
+        .btn-no { background: #cbd5e1; color: #475569; position: absolute; }
+        .final-btn-row { display: flex; gap: 15px; justify-content: center; width: 100%; margin-top: 10px; opacity: 0; transition: opacity 1s ease; }
+        .btn-party { background: linear-gradient(45deg, #9caf88, #7a8a71); color: white; }
+        .btn-restart { background: white; color: var(--sage); border: 2px solid var(--sage); }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <canvas id="capture-canvas" style="display:none;"></canvas>
+
+    <div id="ui-wrapper">
+        <h1 style="font-weight: 300;">Ready for a surprise?</h1>
+        <div class="video-box"><video id="video" autoplay muted playsinline></video></div>
+        <p id="status-text">Waking up the AI Brain...</p>
+    </div>
+
+    <div id="message">
+        <h2 style="color: var(--dark-sage);">I missed that smile.</h2>
+        <p>EW3AKKK TZ3L MNY YA BASHAAAAA , ENTY 3ARFA B2MANA ENO M4 AZDY❤️❤️❤️❤️ </p>
+        <P>MSM7ANY WLA LAAAAAA</P>
+        <div style="position: relative; margin-top: 40px; height: 60px;">
+            <button class="btn btn-yes" style="position: absolute; left: 50%; transform: translateX(-150px);" onclick="sayYes()">Yes</button>
+            <button class="btn btn-no" id="noBtn" onmouseover="moveButton()" style="left: calc(50% + 10px);">No</button>
+        </div>
+    </div>
+
+    <div id="yes-page">
+        <div class="letter-content">
+            <h1 id="typewriter-title" style="color: var(--dark-sage); margin-bottom: 10px;"></h1>
+            <p id="typewriter-body"></p>
+        </div>
+
+        <div class="photo-container">
+            <img id="final-photo" class="display-photo" src="">
+            <img id="static-photo" class="display-photo" src="love.gif"> 
+        </div>
+
+        <div class="final-btn-row" id="final-buttons">
+            <button class="btn btn-party" onclick="startParty()">I LOVE YOU! 🎊</button>
+            <button class="btn btn-restart" onclick="location.reload()">↺ RESTART</button>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const uiWrapper = document.getElementById('ui-wrapper');
+        const message = document.getElementById('message');
+        const yesPage = document.getElementById('yes-page');
+        const noBtn = document.getElementById('noBtn');
+        const finalPhoto = document.getElementById('final-photo');
+        const staticPhoto = document.getElementById('static-photo');
+        const finalBtns = document.getElementById('final-buttons');
+        const canvas = document.getElementById('capture-canvas');
+
+        async function init() {
+            try {
+                const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+                await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+                await faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL);
+                const stream = await navigator.mediaDevices.getUserMedia({ video: {} });
+                video.srcObject = stream;
+                video.onplay = () => { document.getElementById('status-text').innerText = "A smile unlocks the rest..."; detect(); };
+            } catch (err) { document.getElementById('status-text').innerText = "Camera access needed!"; }
+        }
+
+        async function detect() {
+            const detectionInterval = setInterval(async () => {
+                const result = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions()).withFaceExpressions();
+                if (result.length > 0 && result[0].expressions.happy > 0.45) { 
+                    clearInterval(detectionInterval);
+                    unlock(); 
+                }
+            }, 300);
+        }
+
+        function unlock() {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            finalPhoto.src = canvas.toDataURL('image/png');
+            
+            uiWrapper.classList.add('hidden');
+            message.style.display = 'block';
+            video.srcObject.getTracks().forEach(t => t.stop());
+        }
+
+        function typeWriter(text, elementId, speed, callback) {
+            let i = 0;
+            const element = document.getElementById(elementId);
+            function type() {
+                if (i < text.length) {
+                    element.innerHTML += text.charAt(i);
+                    i++;
+                    setTimeout(type, speed);
+                } else if (callback) { callback(); }
+            }
+            type();
+        }
+
+        function sayYes() {
+            message.style.display = 'none';
+            yesPage.style.display = 'flex';
+            setInterval(createHeart, 250);
+            
+            typeWriter("ALBYYYYY YA NASSSSSSSSS. ❤️", "typewriter-title", 70, () => {
+                typeWriter("AWL 7AGA ALF SALAMA 3LEKY YA BASHA W ISH A3DA2K , TANY 7AGA WRBNAAA ENTY 3ARFA ENO M4 2SDY MS2LSH AKED BS 72K 3LYA YA BASHAAAAA ANA ASFFFFF, A7B A2OL 7AGA KMAN MKN444 KAM 5RBO4444 DOLLLL ELY YMRMTONY KDAAA , BS AKED FDAKY YA ALBYYY😘😘😘😘😘😘", "typewriter-body", 40, () => {
+                    finalPhoto.style.opacity = "1";
+                    staticPhoto.style.opacity = "1";
+                    finalBtns.style.opacity = "1";
+                    confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                });
+            });
+        }
+
+        function createHeart() {
+            const heart = document.createElement('div');
+            heart.classList.add('heart');
+            heart.innerHTML = ['❤️', '💖', '✨', '🌸'][Math.floor(Math.random() * 4)];
+            heart.style.left = Math.random() * 100 + 'vw';
+            heart.style.animationDuration = Math.random() * 2 + 3 + 's';
+            heart.style.opacity = Math.random() * 0.5 + 0.5;
+            heart.style.fontSize = Math.random() * 20 + 15 + 'px';
+            document.body.appendChild(heart);
+            setTimeout(() => { heart.remove(); }, 5000);
+        }
+
+        function startParty() {
+            var end = Date.now() + (5 * 1000);
+            (function frame() {
+                confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#9caf88', '#fce38a', '#ffffff'] });
+                confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#9caf88', '#fce38a', '#ffffff'] });
+                if (Date.now() < end) requestAnimationFrame(frame);
+            }());
+        }
+
+        function moveButton() {
+            const x = Math.random() * (message.offsetWidth - noBtn.offsetWidth - 40) + 20;
+            const y = Math.random() * (message.offsetHeight - noBtn.offsetHeight - 60) + 30;
+            noBtn.style.left = x + "px";
+            noBtn.style.top = y + "px";
+            noBtn.style.transform = "none";
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
